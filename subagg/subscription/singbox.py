@@ -317,7 +317,6 @@ def build_singbox_config(proxies: list[dict[str, Any]], *, tun_enabled: bool = T
                     "mtu": 1500,
                     "auto_route": True,
                     "strict_route": True,
-                    "stack": "mixed",
                 }
             ]
             if tun_enabled
@@ -339,6 +338,8 @@ def build_singbox_config(proxies: list[dict[str, Any]], *, tun_enabled: bool = T
                 {"action": "sniff"},
                 {"protocol": "dns", "action": "hijack-dns"},
                 {"ip_version": 6, "action": "reject"},
+                {"protocol": "stun", "rule_set": "geoip-cn", "action": "route", "outbound": "direct"},
+                {"protocol": "stun", "action": "route", "outbound": "proxy"},
                 {"clash_mode": "direct", "action": "route", "outbound": "direct"},
                 {"clash_mode": "global", "action": "route", "outbound": "proxy"},
                 {"ip_is_private": True, "action": "route", "outbound": "direct"},

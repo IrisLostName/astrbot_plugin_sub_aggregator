@@ -1,4 +1,4 @@
-"""Tests for sing-box 1.14 output generation."""
+"""Tests for sing-box 1.16 output generation."""
 
 import json
 import os
@@ -145,7 +145,6 @@ def test_config_uses_template_contract_and_manual_selector(vless_reality_proxy, 
             "mtu": 1500,
             "auto_route": True,
             "strict_route": True,
-            "stack": "mixed",
         }
     ]
     assert config["experimental"]["clash_api"] == {
@@ -165,6 +164,8 @@ def test_config_uses_template_contract_and_manual_selector(vless_reality_proxy, 
         {"action": "sniff"},
         {"protocol": "dns", "action": "hijack-dns"},
         {"ip_version": 6, "action": "reject"},
+        {"protocol": "stun", "rule_set": "geoip-cn", "action": "route", "outbound": "direct"},
+        {"protocol": "stun", "action": "route", "outbound": "proxy"},
         {"clash_mode": "direct", "action": "route", "outbound": "direct"},
         {"clash_mode": "global", "action": "route", "outbound": "proxy"},
         {"ip_is_private": True, "action": "route", "outbound": "direct"},
@@ -175,7 +176,7 @@ def test_config_uses_template_contract_and_manual_selector(vless_reality_proxy, 
     assert all(rule_set["http_client"] == "rules-via-proxy" for rule_set in config["route"]["rule_set"])
 
     rendered = json.dumps(config)
-    for forbidden in ("fakeip", "urltest", "block", "ntp", '"type": "mixed"'):
+    for forbidden in ("fakeip", "urltest", "block", "ntp", '"type": "mixed"', '"stack"'):
         assert forbidden not in rendered
 
 

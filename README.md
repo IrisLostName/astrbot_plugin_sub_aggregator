@@ -2,7 +2,7 @@
 
 一个面向 AstrBot 的多来源代理订阅聚合插件。
 
-它可以读取远程订阅、本地文件和聊天上传文件，按内容识别 Clash/Mihomo YAML、Base64 订阅和常见分享链接，统一转换为 Mihomo/Clash YAML、sing-box 1.14 JSON 与纯分享链接 Node List，并通过本地 HTTP 服务提供订阅地址。
+它可以读取远程订阅、本地文件和聊天上传文件，按内容识别 Clash/Mihomo YAML、Base64 订阅和常见分享链接，统一转换为 Mihomo/Clash YAML、sing-box 1.16 JSON 与纯分享链接 Node List，并通过本地 HTTP 服务提供订阅地址。
 
 
 ## 功能概览
@@ -24,7 +24,7 @@
 - 数字越小的 `priority` 越优先；相同优先级保持配置顺序
 - 生成三种输出：
   - Mihomo / Clash YAML
-  - sing-box 1.14 JSON
+  - sing-box 1.16 JSON
   - 纯分享链接 Node List（每行一个原始 `ss://`、`vless://`、`vmess://` 等链接）
 - 每个订阅源支持节点名称包含/排除正则
 - 每个订阅源可选择过滤非法节点，避免单条脏数据阻断整体刷新
@@ -278,15 +278,31 @@ subagg.log                         # 脱敏运行日志
 
 ### sing-box
 
-生成的 sing-box 配置面向 1.14 版本：
+生成的 sing-box 配置面向 1.16 版本，针对 Windows 客户端优化：
 
 - 每个节点生成独立 outbound
 - 使用一个 selector 进行手动切换
 - 不生成 URLTest 或地区自动分组
 - 国内和私有流量直连，其他流量走代理
 - 使用新版 DNS、rule-set 和 route 结构
-- 可生成纯 TUN 入站
-- 关闭 TUN 时不生成 mixed 入站
+- 纯 TUN 模式入站，不生成 mixed 入站
+- IPv4-only 配置：
+  - TUN 地址使用 IPv4
+  - DNS 查询仅支持 IPv4
+  - IPv6 流量全局 reject
+  - 不添加 IPv6 代理或 fallback
+- STUN/WebRTC 智能分流：
+  - 中国大陆 STUN 流量 → DIRECT
+  - 非中国大陆 STUN 流量 → PROXY
+  - 使用 `protocol: stun` 原生协议匹配
+  - 不能保证 100% 防止浏览器 WebRTC 泄漏，仅对 TUN 捕获的 STUN 进行分流
+
+**限制说明**：
+
+- Windows 仅支持 TUN 模式，不支持 mixed 入站
+- STUN 分流的有效性取决于浏览器 WebRTC 实现和系统网络栈的交互
+- 浏览器可能存在绕过系统 DNS/STUN 的机制（如私有 API、本地代理等）
+- 网络环境变更时需手动验证配置效果
 
 ## 失败处理
 
