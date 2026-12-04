@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hmac
 
 from aiohttp import web
@@ -17,27 +18,46 @@ class SubscriptionHttpServer:
         self.health_path = health_path if health_path.startswith("/") else "/" + health_path
         self._runner: web.AppRunner | None = None
         self._site: web.TCPSite | None = None
+        self._lifecycle_lock = asyncio.Lock()
+
+    @property
+    def is_running(self) -> bool:
+        listener = self._site._server if self._site is not None else None
+        return listener is not None and listener.is_serving()
 
     async def start(self) -> None:
-        if self._runner is not None:
-            return
-        app = web.Application()
-        app.router.add_get(self.health_path, self.handle_health)
-        app.router.add_get(f"{self.path_prefix}/{{token}}", self.handle_subscription)
-        app.router.add_get(f"{self.path_prefix}/{{token}}/clash", self.handle_clash_subscription)
-        app.router.add_get(f"{self.path_prefix}/{{token}}/singbox", self.handle_singbox_subscription)
-        app.router.add_get(f"{self.path_prefix}/{{token}}/node-list", self.handle_node_list_subscription)
-        app.router.add_get(f"{self.path_prefix}/test/singbox", self.handle_test_singbox_subscription)
-        self._runner = web.AppRunner(app)
-        await self._runner.setup()
-        self._site = web.TCPSite(self._runner, self.host, self.port)
-        await self._site.start()
+        async with self._lifecycle_lock:
+            if self.is_running:
+                return
+            await self._stop_locked()
+            app = web.Application()
+            app.router.add_get(self.health_path, self.handle_health)
+            app.router.add_get(f"{self.path_prefix}/{{token}}", self.handle_subscription)
+            app.router.add_get(f"{self.path_prefix}/{{token}}/clash", self.handle_clash_subscription)
+            app.router.add_get(f"{self.path_prefix}/{{token}}/singbox", self.handle_singbox_subscription)
+            app.router.add_get(f"{self.path_prefix}/{{token}}/node-list", self.handle_node_list_subscription)
+            runner = web.AppRunner(app)
+            try:
+                await runner.setup()
+                site = web.TCPSite(runner, self.host, self.port)
+                await site.start()
+            except BaseException:
+                # Cancellation and bind failures must not leave a fake live runner.
+                await runner.cleanup()
+                raise
+            self._runner = runner
+            self._site = site
 
     async def stop(self) -> None:
-        if self._runner is not None:
-            await self._runner.cleanup()
+        async with self._lifecycle_lock:
+            await self._stop_locked()
+
+    async def _stop_locked(self) -> None:
+        runner = self._runner
         self._runner = None
         self._site = None
+        if runner is not None:
+            await runner.cleanup()
 
     async def handle_health(self, request: web.Request) -> web.Response:
         return web.Response(status=204)
@@ -74,9 +94,3 @@ class SubscriptionHttpServer:
         if not output:
             raise web.HTTPServiceUnavailable(text="node list subscription is not ready")
         return web.Response(text=output, content_type="text/plain", charset="utf-8")
-
-    async def handle_test_singbox_subscription(self, request: web.Request) -> web.Response:
-        output = self.state.load_singbox_output()
-        if not output:
-            raise web.HTTPServiceUnavailable(text="sing-box test subscription is not ready")
-        return web.Response(text=output, content_type="application/json", charset="utf-8")

@@ -3,18 +3,18 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
 from ..sources.remote import RemoteFetchError, RemoteSourceFetcher
 from ..state import StateStore
 from ..subscription.merge import merge_nodes
-from ..subscription.models import ConversionIssue, ParsedNode, SourceResult
-from ..subscription.output import build_mihomo_yaml
+from ..subscription.models import ConversionIssue, ParsedNode, SkippedNode, SourceResult
+from ..subscription.node_list import dump_node_list, dump_share_links
+from ..subscription.clash.clash import render_clash_subscription
 from ..subscription.parser import parse_source
-from ..subscription.profile import build_rule_profile
-from ..subscription.singbox import build_singbox_config
+from ..subscription.singbox.singbox import render_singbox_subscription
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,9 @@ class RefreshReport:
     singbox_output_file: str
     node_list_output_file: str
     published: bool
+    canonical_node_list_output_file: str | None = None
+    share_links_output_file: str | None = None
+    skipped_nodes: list[SkippedNode] = field(default_factory=list)
 
 
 class RefreshService:
@@ -40,14 +43,12 @@ class RefreshService:
         *,
         user_agent: str = "clash-verge",
         timeout_seconds: int = 20,
-        rule_profile: str = "metacubex",
-        tun_enabled: bool = True,
         source_base_dir: str | os.PathLike[str] | None = None,
+        strict_mode: bool = False,
     ):
         self.state = state
-        self.rule_profile = rule_profile
-        self.tun_enabled = tun_enabled
         self.source_base_dir = Path(source_base_dir) if source_base_dir else Path.cwd()
+        self.strict_mode = bool(strict_mode)
         self.fetcher = RemoteSourceFetcher(timeout_seconds=timeout_seconds, user_agent=user_agent)
         self.lock = asyncio.Lock()
 
@@ -57,13 +58,10 @@ class RefreshService:
     async def refresh(self, sources: Iterable[dict[str, Any]]) -> RefreshReport:
         async with self.lock:
             results: list[SourceResult] = []
-            node_list_links: list[str] = []
-            seen_node_list_links: set[str] = set()
             for raw in sources:
                 if not isinstance(raw, dict) or not raw.get("enabled", True):
                     continue
                 name = str(raw.get("name") or "source").strip() or "source"
-                filter_invalid_nodes = bool(raw.get("filter_invalid_nodes", False))
                 try:
                     if self._is_local(raw):
                         file_path = self._local_file_path(raw)
@@ -71,13 +69,13 @@ class RefreshService:
                             result = parse_source(
                                 file_path.read_bytes(),
                                 name,
-                                filter_invalid_nodes=filter_invalid_nodes,
+                                strict_mode=self.strict_mode,
                             )
                         else:
                             result = parse_source(
                                 str(raw.get("content") or raw.get("yaml") or ""),
                                 name,
-                                filter_invalid_nodes=filter_invalid_nodes,
+                                strict_mode=self.strict_mode,
                             )
                     else:
                         response = await self.fetcher.fetch(
@@ -87,7 +85,7 @@ class RefreshService:
                         result = parse_source(
                             response.text,
                             name,
-                            filter_invalid_nodes=filter_invalid_nodes,
+                            strict_mode=self.strict_mode,
                         )
                 except RemoteFetchError as exc:
                     self._append_log("error", "source fetch failed", source=name, status=exc.status, url=exc.url)
@@ -105,16 +103,12 @@ class RefreshService:
                     )
 
                 result = self._apply_name_filters(result, raw)
-                if raw.get("node_list_output"):
-                    for node in result.nodes:
-                        if node.raw_link and node.raw_link not in seen_node_list_links:
-                            seen_node_list_links.add(node.raw_link)
-                            node_list_links.append(node.raw_link)
                 results.append(result)
 
             if not results:
                 raise RuntimeError("没有启用的订阅源")
             issues = [issue for result in results for issue in result.issues]
+            skipped_nodes = [item for result in results for item in result.skipped_nodes]
             source_nodes = [
                 (result.source, result.nodes)
                 for result in results
@@ -125,48 +119,44 @@ class RefreshService:
                 self._append_log("error", "refresh produced no usable nodes", issue_count=len(issues))
                 raise RuntimeError("没有解析到可用节点")
 
-            mihomo_output = build_mihomo_yaml(
+            clash_result = render_clash_subscription(
                 [node.proxy for node in current],
-                build_rule_profile([node.name for node in current], self.rule_profile),
             )
-            singbox_output = build_singbox_config(
+            singbox_result = render_singbox_subscription(
                 [node.proxy for node in current],
-                tun_enabled=self.tun_enabled,
             )
-            node_list_output = "\n".join(node_list_links)
-            if node_list_output:
-                node_list_output += "\n"
+            mihomo_output = clash_result.output
+            singbox_output = singbox_result.output
+            skipped_nodes.extend(clash_result.skipped_nodes)
+            skipped_nodes.extend(singbox_result.skipped_nodes)
+            node_list_output = dump_share_links(current)
+            canonical_node_list_output = dump_node_list(current)
 
-            published = not issues
+            # Invalid nodes are report-only in the default mode. Source and
+            # configuration failures can be skipped when another source still
+            # produced usable nodes; strict mode makes every issue blocking.
+            blocking_issues = [
+                issue
+                for issue in issues
+                if self.strict_mode or issue.protocol == "filter"
+            ]
+            published = not blocking_issues
             if published:
-                try:
-                    self.state.save_success(
-                        mihomo_output,
-                        singbox_output,
-                        current,
-                        source_count=len(results),
-                        issue_count=len(issues),
-                        node_list_output=node_list_output,
-                    )
-                except TypeError as exc:
-                    if "node_list_output" not in str(exc):
-                        raise
-                    # Allow a hot-reloaded process with the pre-2.0 StateStore
-                    # class to publish the core outputs while it is recovering.
-                    self.state.save_success(
-                        mihomo_output,
-                        singbox_output,
-                        current,
-                        source_count=len(results),
-                        issue_count=len(issues),
-                    )
-                    self._node_list_output_path().write_text(node_list_output, encoding="utf-8")
+                self.state.save_success(
+                    mihomo_output,
+                    singbox_output,
+                    current,
+                    source_count=len(results),
+                    issue_count=len(issues),
+                    node_list_output=node_list_output,
+                    canonical_node_list_output=canonical_node_list_output,
+                )
                 self._append_log(
                     "info",
                     "refresh published",
                     node_count=len(current),
                     source_count=len(results),
-                    node_list_count=len(node_list_links),
+                    node_list_count=len([line for line in node_list_output.splitlines() if line.strip()]),
                 )
             else:
                 self._append_log("warning", "refresh kept last success", node_count=len(current), issue_count=len(issues))
@@ -187,6 +177,9 @@ class RefreshService:
                 singbox_output_file=str(self.state.singbox_output_path),
                 node_list_output_file=str(self._node_list_output_path()),
                 published=published,
+                canonical_node_list_output_file=str(getattr(self.state, "node_list_output_path", self.state.root / "merged-sub-node-list.jsonl")),
+                share_links_output_file=str(self._node_list_output_path()),
+                skipped_nodes=skipped_nodes,
             )
 
     @staticmethod
@@ -221,11 +214,11 @@ class RefreshService:
 
     def _node_list_output_path(self) -> Path:
         return Path(
-            getattr(
-                self.state,
-                "node_list_output_path",
-                self.state.root / "merged-subscription.node-list.txt",
-            )
+                getattr(
+                    self.state,
+                    "share_links_output_path",
+                    self.state.root / "merged-subscription.node-list.txt",
+                )
         )
 
     def _load_node_list_output(self) -> str:

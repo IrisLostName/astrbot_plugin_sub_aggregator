@@ -5,6 +5,7 @@ from typing import Any
 
 class PayloadKind(str, Enum):
     CLASH_YAML = "clash_yaml"
+    SINGBOX_JSON = "singbox_json"
     SHARE_LINKS = "share_links"
     MIXED = "mixed"
     BASE64 = "base64"
@@ -18,6 +19,21 @@ class ConversionIssue:
     protocol: str
     reason: str
     line: int | None = None
+
+
+@dataclass(frozen=True)
+class SkippedNode:
+    source: str
+    protocol: str
+    reason: str
+    name: str = ""
+    line: int | None = None
+
+
+@dataclass(frozen=True)
+class RenderResult:
+    output: str
+    skipped_nodes: list[SkippedNode]
 
 
 @dataclass(frozen=True)
@@ -35,6 +51,7 @@ class SourceResult:
     kind: PayloadKind
     nodes: list[ParsedNode] = field(default_factory=list)
     issues: list[ConversionIssue] = field(default_factory=list)
+    skipped_nodes: list[SkippedNode] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

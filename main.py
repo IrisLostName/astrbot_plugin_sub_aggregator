@@ -14,15 +14,25 @@ from astrbot.api.star import Context, Star, register
 
 
 PLUGIN_ROOT = Path(__file__).resolve().parent
-if str(PLUGIN_ROOT) not in sys.path:
+if not __package__ and str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
-from subagg.http_server import SubscriptionHttpServer
-from subagg.services.changes import format_change_message
-from subagg.services.refresh import RefreshReport, RefreshService
-from subagg.sources.file_store import LocalFileStore
-from subagg.sources.ordering import sort_sources
-from subagg.state import StateStore
+if __package__:
+    from .subagg.http_server import SubscriptionHttpServer
+    from .subagg.services.changes import format_change_message
+    from .subagg.services.report import format_refresh_report
+    from .subagg.services.refresh import RefreshReport, RefreshService
+    from .subagg.sources.file_store import LocalFileStore
+    from .subagg.sources.ordering import sort_sources
+    from .subagg.state import StateStore
+else:
+    from subagg.http_server import SubscriptionHttpServer
+    from subagg.services.changes import format_change_message
+    from subagg.services.report import format_refresh_report
+    from subagg.services.refresh import RefreshReport, RefreshService
+    from subagg.sources.file_store import LocalFileStore
+    from subagg.sources.ordering import sort_sources
+    from subagg.state import StateStore
 
 
 PLUGIN_NAME = "astrbot_plugin_sub_aggregator"
@@ -35,7 +45,7 @@ def subagg():
     pass
 
 
-@register(PLUGIN_NAME, "chenh", "按内容识别并聚合订阅，输出 Mihomo/Clash YAML、sing-box JSON 和纯分享链接 Node List。", "2.0.2")
+@register(PLUGIN_NAME, "chenh", "按内容识别并聚合订阅，输出 Mihomo/Clash YAML、sing-box JSON 和纯分享链接 Node List。", "2.2.0")
 class SubscriptionAggregatorPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
@@ -49,9 +59,8 @@ class SubscriptionAggregatorPlugin(Star):
             self.state,
             user_agent=str(config.get("user_agent") or "clash-verge"),
             timeout_seconds=int(config.get("request_timeout_seconds") or 20),
-            rule_profile=str(config.get("rule_profile") or "metacubex"),
-            tun_enabled=bool(config.get("singbox_tun_enable", True)),
             source_base_dir=PLUGIN_ROOT,
+            strict_mode=bool(config.get("strict_mode", False)),
         )
         self.http_server = SubscriptionHttpServer(
             self.state,
@@ -61,40 +70,59 @@ class SubscriptionAggregatorPlugin(Star):
             access_token=str(config.get("access_token") or ""),
             health_path=INTERNAL_HEALTH_PATH,
         )
+        self._lifecycle_lock = asyncio.Lock()
+        self._initialized = False
+        self._startup_notified = False
+        self._startup_refresh_task: asyncio.Task | None = None
         self._refresh_task: asyncio.Task | None = None
         self._http_watch_task: asyncio.Task | None = None
         self._stopping = False
         self._http_start_error = ""
         self._next_refresh_at = ""
 
+    async def initialize(self):
+        # AstrBot invokes initialize on both first load and hot reload. The
+        # global on_astrbot_loaded event is not a per-plugin restart hook.
+        async with self._lifecycle_lock:
+            if self._initialized or self._stopping:
+                return
+            await self._start_http_server()
+            self._startup_refresh_task = asyncio.create_task(self._refresh_once("启动刷新"))
+            self._refresh_task = asyncio.create_task(self._refresh_loop())
+            self._http_watch_task = asyncio.create_task(self._http_watch_loop())
+            self._initialized = True
+
     @filter.on_astrbot_loaded()
     async def on_astrbot_loaded(self):
-        self._stopping = False
-        if self.config.get("http_enable", True):
-            try:
-                await self.http_server.start()
-                self._http_start_error = ""
-                self._append_log("info", "http server started", host=self.http_server.host, port=self.http_server.port)
-            except Exception as exc:
-                self._http_start_error = f"{type(exc).__name__}: {exc}"
-                self._append_log("error", "http server start failed", error=type(exc).__name__)
-                logger.exception("订阅 HTTP 服务启动失败：%s", self._http_start_error)
-        self._refresh_task = asyncio.create_task(self._refresh_loop())
-        self._http_watch_task = asyncio.create_task(self._http_watch_loop())
-        message = await self._refresh_once("启动刷新")
+        await self.initialize()
+        if self._stopping or self._startup_refresh_task is None:
+            return
+        try:
+            message = await asyncio.shield(self._startup_refresh_task)
+        except asyncio.CancelledError:
+            if self._stopping:
+                return
+            raise
+        async with self._lifecycle_lock:
+            if self._stopping or self._startup_notified:
+                return
+            self._startup_notified = True
         if self.config.get("startup_push", False):
             await self._broadcast(message)
 
     async def terminate(self):
-        self._stopping = True
-        if self._refresh_task:
-            self._refresh_task.cancel()
-            await asyncio.gather(self._refresh_task, return_exceptions=True)
-        if self._http_watch_task:
-            self._http_watch_task.cancel()
-            await asyncio.gather(self._http_watch_task, return_exceptions=True)
-        await self.http_server.stop()
-        await self.refresh_service.close()
+        async with self._lifecycle_lock:
+            self._stopping = True
+            tasks = [task for task in (
+                self._startup_refresh_task, self._refresh_task, self._http_watch_task
+            ) if task is not None]
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            try:
+                await self.http_server.stop()
+            finally:
+                await self.refresh_service.close()
 
     @subagg.command("help")
     async def help_cmd(self, event: AstrMessageEvent):
@@ -145,11 +173,11 @@ class SubscriptionAggregatorPlugin(Star):
             f"日志：{getattr(self.state, 'log_path', self.state.root / 'subagg.log')}\n"
             f"节点数：{metadata.get('node_count', 0)}\n"
             f"源数量：{metadata.get('source_count', 0)}\n"
-            f"规则 profile：{self.config.get('rule_profile', 'metacubex')}\n"
-            f"sing-box：纯 TUN（可在配置中开关），IPv4-only selector；Clash API 支持直连/规则/全局模式\n"
+            "Clash：DNS、规则、端口和入站按当前模板生成\n"
+            "sing-box：DNS、路由与入站按当前模板生成；节点注入 proxy selector\n"
             f"本地 Mihomo YAML：{self.state.output_path}\n"
             f"本地 sing-box JSON：{self.state.singbox_output_path}\n"
-            f"本地 Node List：{self._node_list_output_path()}\n"
+            f"本地 Node List：{getattr(self.state, 'share_links_output_path', self._node_list_output_path())}\n"
             f"HTTP：{http_status}\n"
             f"HTTP 错误：{self._http_start_error or '无'}\n"
             f"内部监听：{self.config.get('http_host', '127.0.0.1')}:{self.config.get('http_port', 8077)}\n"
@@ -262,20 +290,34 @@ class SubscriptionAggregatorPlugin(Star):
         yield event.plain_result(f"已删除 {len(before) - len(after)} 个名为 {name} 的订阅源。")
 
     async def _ensure_http_server(self) -> None:
-        if not self.config.get("http_enable", True) or self._runner_active():
+        async with self._lifecycle_lock:
+            await self._start_http_server(recovering=True)
+
+    async def _start_http_server(self, *, recovering: bool = False) -> None:
+        if self._stopping or not self.config.get("http_enable", True) or self._runner_active():
             return
         try:
             await self.http_server.start()
             self._http_start_error = ""
-            self._append_log("warning", "http server recovered", host=self.http_server.host, port=self.http_server.port)
+            self._append_log(
+                "warning" if recovering else "info",
+                "http server recovered" if recovering else "http server started",
+                host=self.http_server.host, port=self.http_server.port,
+            )
         except Exception as exc:
             self._http_start_error = f"{type(exc).__name__}: {exc}"
-            self._append_log("error", "http server recovery failed", error=type(exc).__name__)
+            self._append_log(
+                "error", "http server recovery failed" if recovering else "http server start failed",
+                error=type(exc).__name__,
+            )
+            if not recovering:
+                logger.exception("订阅 HTTP 服务启动失败：%s", self._http_start_error)
 
     async def _http_watch_loop(self):
         while not self._stopping:
             await asyncio.sleep(30)
             await self._ensure_http_server()
+
     async def _refresh_loop(self):
         while not self._stopping:
             interval = max(1, int(self.config.get("refresh_interval_minutes") or 180))
@@ -301,35 +343,16 @@ class SubscriptionAggregatorPlugin(Star):
         return self._format_refresh_report(reason, report)
 
     def _format_refresh_report(self, reason: str, report: RefreshReport) -> str:
-        sections: list[str] = []
-        if report.issues:
-            failure_lines = [f"{issue.source}: {issue.reason}" for issue in report.issues]
-            sections.append("部分订阅拉取失败：\n" + "\n".join(failure_lines))
-        failed_sources = len({issue.source for issue in report.issues})
-        mihomo_file = getattr(report, "output_file", str(self.state.output_path))
-        singbox_file = getattr(report, "singbox_output_file", str(self.state.singbox_output_path))
-        node_list_file = getattr(report, "node_list_output_file", str(self._node_list_output_path()))
-        published_note = "" if report.published else "\n已保留上次成功输出。"
-        base_url = self._public_subscription_url()
-        sections.append(
-            f"{reason}完成：总计 {len(report.nodes)} 个节点，{failed_sources} 个机场失败。"
-            f"\n本地 Mihomo YAML：{mihomo_file}"
-            f"\n本地 sing-box JSON：{singbox_file}"
-            f"\n本地 Node List：{node_list_file}"
-            f"\nClash 订阅：{base_url}/clash"
-            f"\nsing-box 订阅：{base_url}/singbox"
-            f"\nNode List：{base_url}/node-list"
-            f"{published_note}"
+        return format_refresh_report(
+            reason,
+            report,
+            base_url=self._public_subscription_url(),
+            detailed_sources={
+                source.get("name", "")
+                for source in self._sources()
+                if source.get("notify_changes", True)
+            },
         )
-        change_message = format_change_message(
-            report.added,
-            report.updated,
-            report.removed,
-            {source.get("name", "") for source in self._sources() if source.get("notify_changes", True)},
-        )
-        if change_message:
-            sections.append(change_message)
-        return "\n\n".join(sections)
 
     @staticmethod
     def _format_change_message(report: RefreshReport) -> str:
@@ -359,7 +382,7 @@ class SubscriptionAggregatorPlugin(Star):
         return str(source.get("source_type") or "remote").lower() in {"local", "yaml", "upload", "local_file"}
 
     def _node_list_output_path(self) -> Path:
-        return Path(getattr(self.state, "node_list_output_path", self.state.root / "merged-subscription.node-list.txt"))
+        return Path(getattr(self.state, "share_links_output_path", self.state.root / "merged-subscription.node-list.txt"))
 
     def _runtime_dir(self) -> Path:
         configured = os.environ.get("ASTRBOT_SUBAGG_RUNTIME_DIR") or str(self.config.get("runtime_dir") or "").strip()
@@ -394,4 +417,4 @@ class SubscriptionAggregatorPlugin(Star):
             handle.write(f"{datetime.now().isoformat()} [{level}] {message} {detail_text}\n")
 
     def _runner_active(self) -> bool:
-        return self.http_server._runner is not None
+        return self.http_server.is_running

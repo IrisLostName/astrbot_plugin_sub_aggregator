@@ -36,7 +36,7 @@ class RemoteFetchError(RuntimeError):
 
 class RemoteSourceFetcher:
     def __init__(self, *, timeout_seconds: int = 20, user_agent: str = "clash-verge"):
-        self.timeout_seconds = FETCH_TIMEOUT_SECONDS
+        self.timeout_seconds = max(1, int(timeout_seconds))
         self.user_agent = user_agent or "clash-verge"
         self._session: aiohttp.ClientSession | None = None
 
@@ -50,7 +50,7 @@ class RemoteSourceFetcher:
             raise ValueError("远程订阅 URL 为空")
         session = await self._client()
         headers = {"User-Agent": user_agent.strip() or self.user_agent}
-        timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)
+        timeout = aiohttp.ClientTimeout(total=self.timeout_seconds)
         last_error: Exception | None = None
         for attempt in range(FETCH_MAX_ATTEMPTS):
             try:

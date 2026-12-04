@@ -1,0 +1,390 @@
+# Node-free Clash/Mihomo template; only the renderer fills PROXY members.
+port: 7890
+socks-port: 7891
+mixed-port: 7892
+allow-lan: false
+bind-address: '*'
+mode: rule
+log-level: error
+ipv6: false
+find-process-mode: strict
+external-controller: 127.0.0.1:9090
+profile:
+  store-selected: true
+  store-fake-ip: false
+unified-delay: true
+tcp-concurrent: true
+global-ua: clash.meta
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports:
+        - 80
+        - 8080-8880
+      override-destination: true
+    TLS:
+      ports:
+        - 443
+        - 8443
+    QUIC:
+      ports:
+        - 443
+        - 8443
+  skip-domain:
+    - Mijia Cloud
+    - +.push.apple.com
+    - +.msftconnecttest.com
+    - +.msftncsi.com
+    - +.xboxservices.com
+    - +.xboxlive.com
+    - +.gamepass.com
+ntp:
+  enable: true
+  write-to-system: false
+  server: time.apple.com
+  port: 123
+  interval: 30
+  dialer-proxy: PROXY
+dns:
+  enable: true
+  prefer-h3: false
+  listen: 127.0.0.1:5350
+  ipv6: false
+  enhanced-mode: redir-host
+  use-hosts: true
+  respect-rules: false
+  default-nameserver:
+    - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+  proxy-server-nameserver:
+    - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+  nameserver:
+    - https://1.1.1.1/dns-query#PROXY&disable-ipv6=true
+  direct-nameserver:
+    - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+  direct-nameserver-follow-policy: true
+  nameserver-policy:
+    +.schwab.com.cn:
+      - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+    +.tdameritrade.com:
+      - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+    rule-set:schwab,category-cdn-cn:
+      - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+    rule-set:category-ai-!cn,microsoft:
+      - https://1.1.1.1/dns-query#PROXY&disable-ipv6=true
+    +.posthog.com,+.posthog.net,+.statsig.com,+.statsigapi.net,+.datadoghq.com,+.sentry.io,+.intercom.io,+.intercomcdn.com,+.segment.io,+.segment.com,+.launchdarkly.com,+.amplitude.com,+.mixpanel.com,+.auth0.com,+.arkoselabs.com:
+      - https://1.1.1.1/dns-query#PROXY&disable-ipv6=true
+    +.clau.de,+.claudemcpclient.com,+.claudemcpcontent.com,+.claudeusercontent.com,+.ant.dev,+.antspace.dev,+.claudepages.dev,+.claudestudio.com,daily-cloudcode-pa.sandbox.googleapis.com,autopush-cloudcode-pa.sandbox.googleapis.com,ab.chatgpt.com,ws.chatgpt.com:
+      - https://1.1.1.1/dns-query#PROXY&disable-ipv6=true
+    ntp.aliyun.com,ntp1.aliyun.com,ntp2.aliyun.com,ntp3.aliyun.com,ntp4.aliyun.com,ntp5.aliyun.com,ntp6.aliyun.com,ntp7.aliyun.com,ntp.tencent.com,ntp1.tencent.com,ntp2.tencent.com,ntp3.tencent.com,ntp4.tencent.com,ntp5.tencent.com,time.amazonaws.cn,+.cn.pool.ntp.org,+.ntp.neu.edu.cn,+.ntp.ntsc.ac.cn,+.ntp.org.cn:
+      - https://1.1.1.1/dns-query#PROXY&disable-ipv6=true
+    rule-set:cn:
+      - https://223.5.5.5/dns-query#DIRECT&disable-ipv6=true
+tun:
+  enable: true
+  stack: system
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: true
+  dns-hijack:
+    - any:53
+  device: TUN
+  mtu: 1500
+  endpoint-independent-nat: true
+  route-exclude-address:
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - fc00::/7
+    - fe80::/10
+proxies: []
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies: []
+rule-providers:
+  category-ai-!cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs
+    path: ./ruleset/category-ai-!cn.mrs
+    proxy: DIRECT
+    interval: 86400
+  microsoft:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/microsoft.mrs
+    path: ./ruleset/microsoft.mrs
+    proxy: DIRECT
+    interval: 86400
+  category-cdn-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-cdn-cn.mrs
+    path: ./ruleset/category-cdn-cn.mrs
+    proxy: DIRECT
+    interval: 86400
+  schwab:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/schwab.mrs
+    path: ./ruleset/schwab.mrs
+    proxy: DIRECT
+    interval: 86400
+  cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/DustinWin/ruleset_geodata@mihomo-ruleset/cn.mrs
+    path: ./ruleset/cn.mrs
+    proxy: DIRECT
+    interval: 86400
+  cnip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/DustinWin/ruleset_geodata@mihomo-ruleset/cnip.mrs
+    path: ./ruleset/cnip.mrs
+    proxy: DIRECT
+    interval: 86400
+  private-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/private.mrs
+    path: ./ruleset/private-ip.mrs
+    proxy: DIRECT
+    interval: 86400
+rules:
+  - IP-CIDR6,::/0,REJECT,no-resolve
+  - RULE-SET,private-ip,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,lan,DIRECT
+  - DOMAIN-SUFFIX,local,DIRECT
+  # Direct-domain QUIC guard (force TCP direct, zero public UDP direct)
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,schwab)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,category-cdn-cn)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,schwab.com.cn)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,tdameritrade.com)),REJECT
+  # Direct-domain TCP (Schwab + CN CDN)
+  - AND,((NETWORK,TCP),(RULE-SET,schwab)),DIRECT
+  - AND,((NETWORK,TCP),(RULE-SET,category-cdn-cn)),DIRECT
+  - AND,((NETWORK,TCP),(DOMAIN-SUFFIX,schwab.com.cn)),DIRECT
+  - AND,((NETWORK,TCP),(DOMAIN-SUFFIX,tdameritrade.com)),DIRECT
+  # AI + AI telemetry + Microsoft QUIC guard (force TCP, leave P2P/STUN/NTP UDP intact)
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,category-ai-!cn)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,microsoft)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(IP-CIDR,160.79.104.0/21,no-resolve)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(IP-CIDR,153.61.208.0/20,no-resolve)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(IP-CIDR,153.61.224.0/22,no-resolve)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,clau.de)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,claudemcpclient.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,claudemcpcontent.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,claudeusercontent.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,ant.dev)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,antspace.dev)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,claudepages.dev)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,claudestudio.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,posthog.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,posthog.net)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,statsig.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,statsigapi.net)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,datadoghq.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,sentry.io)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,intercom.io)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,intercomcdn.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,segment.io)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,segment.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,launchdarkly.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,amplitude.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,mixpanel.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,auth0.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,arkoselabs.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,datadog)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,sentry)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,sift)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,posthog)),REJECT
+  # AI + AI telemetry + Microsoft + NTP priority (before cnip)
+  - RULE-SET,category-ai-!cn,PROXY
+  - RULE-SET,microsoft,PROXY
+  - IP-CIDR,160.79.104.0/21,PROXY,no-resolve
+  - IP-CIDR,153.61.208.0/20,PROXY,no-resolve
+  - IP-CIDR,153.61.224.0/22,PROXY,no-resolve
+  - DOMAIN,servd-anthropic-website.b-cdn.net,PROXY
+  - DOMAIN,anthropic.com.cdn.cloudflare.net,PROXY
+  - DOMAIN,anthropic.auth0.com,PROXY
+  - DOMAIN,anthropic-com.ghost.io,PROXY
+  - DOMAIN,browser-intake-us5-datadoghq.com,PROXY
+  - DOMAIN,http-intake.logs.us5.datadoghq.com,PROXY
+  - DOMAIN,o1158394.ingest.us.sentry.io,PROXY
+  - DOMAIN,cdn.usefathom.com,PROXY
+  - DOMAIN,daily-cloudcode-pa.sandbox.googleapis.com,PROXY
+  - DOMAIN,autopush-cloudcode-pa.sandbox.googleapis.com,PROXY
+  - DOMAIN,ab.chatgpt.com,PROXY
+  - DOMAIN,ws.chatgpt.com,PROXY
+  - DOMAIN-SUFFIX,ant.dev,PROXY
+  - DOMAIN-SUFFIX,anthropic.com,PROXY
+  - DOMAIN-SUFFIX,anthropic.team,PROXY
+  - DOMAIN-SUFFIX,antspace.dev,PROXY
+  - DOMAIN-SUFFIX,chatbotclaude.com,PROXY
+  - DOMAIN-SUFFIX,clau.de,PROXY
+  - DOMAIN-SUFFIX,claude.ai,PROXY
+  - DOMAIN-SUFFIX,claude.app,PROXY
+  - DOMAIN-SUFFIX,claude.com,PROXY
+  - DOMAIN-SUFFIX,claude.dev,PROXY
+  - DOMAIN-SUFFIX,claude.new,PROXY
+  - DOMAIN-SUFFIX,claude.site,PROXY
+  - DOMAIN-SUFFIX,claudeacademy.com,PROXY
+  - DOMAIN-SUFFIX,claudemcpclient.com,PROXY
+  - DOMAIN-SUFFIX,claudemcpcontent.com,PROXY
+  - DOMAIN-SUFFIX,claudepages.dev,PROXY
+  - DOMAIN-SUFFIX,claudestudio.com,PROXY
+  - DOMAIN-SUFFIX,claudeusercontent.com,PROXY
+  - DOMAIN-SUFFIX,posthog.com,PROXY
+  - DOMAIN-SUFFIX,posthog.net,PROXY
+  - DOMAIN-SUFFIX,statsig.com,PROXY
+  - DOMAIN-SUFFIX,statsigapi.net,PROXY
+  - DOMAIN-SUFFIX,datadoghq.com,PROXY
+  - DOMAIN-SUFFIX,sentry.io,PROXY
+  - DOMAIN-SUFFIX,intercom.io,PROXY
+  - DOMAIN-SUFFIX,intercomcdn.com,PROXY
+  - DOMAIN-SUFFIX,segment.io,PROXY
+  - DOMAIN-SUFFIX,segment.com,PROXY
+  - DOMAIN-SUFFIX,launchdarkly.com,PROXY
+  - DOMAIN-SUFFIX,amplitude.com,PROXY
+  - DOMAIN-SUFFIX,mixpanel.com,PROXY
+  - DOMAIN-SUFFIX,auth0.com,PROXY
+  - DOMAIN-SUFFIX,arkoselabs.com,PROXY
+  - DOMAIN-KEYWORD,datadog,PROXY
+  - DOMAIN-KEYWORD,sentry,PROXY
+  - DOMAIN-KEYWORD,sift,PROXY
+  - DOMAIN-KEYWORD,posthog,PROXY
+  # NTP priority (including domestic NTP servers, routed via PROXY before cnip)
+  - DOMAIN,time.apple.com,PROXY
+  - DOMAIN,time.asia.apple.com,PROXY
+  - DOMAIN,time.euro.apple.com,PROXY
+  - DOMAIN,time.aws.com,PROXY
+  - DOMAIN,time.cloudflare.com,PROXY
+  - DOMAIN,time.facebook.com,PROXY
+  - DOMAIN,time1.facebook.com,PROXY
+  - DOMAIN,time2.facebook.com,PROXY
+  - DOMAIN,time3.facebook.com,PROXY
+  - DOMAIN,time4.facebook.com,PROXY
+  - DOMAIN,time5.facebook.com,PROXY
+  - DOMAIN,time.google.com,PROXY
+  - DOMAIN,time1.google.com,PROXY
+  - DOMAIN,time2.google.com,PROXY
+  - DOMAIN,time3.google.com,PROXY
+  - DOMAIN,time4.google.com,PROXY
+  - DOMAIN,ntp.ubuntu.com,PROXY
+  - DOMAIN,time.windows.com,PROXY
+  - DOMAIN,ut1-wwv.nist.gov,PROXY
+  - DOMAIN,ntp-b.nist.gov,PROXY
+  - DOMAIN,ntp-d.nist.gov,PROXY
+  - DOMAIN,ntp-wwv.nist.gov,PROXY
+  - DOMAIN,time.nist.gov,PROXY
+  - DOMAIN,time-a-g.nist.gov,PROXY
+  - DOMAIN,time-b-g.nist.gov,PROXY
+  - DOMAIN,time-c-g.nist.gov,PROXY
+  - DOMAIN,time-d-g.nist.gov,PROXY
+  - DOMAIN,time-e-g.nist.gov,PROXY
+  - DOMAIN,time-a-b.nist.gov,PROXY
+  - DOMAIN,time-b-b.nist.gov,PROXY
+  - DOMAIN,time-c-b.nist.gov,PROXY
+  - DOMAIN,time-d-b.nist.gov,PROXY
+  - DOMAIN,time-e-b.nist.gov,PROXY
+  - DOMAIN,time-a-wwv.nist.gov,PROXY
+  - DOMAIN,time-b-wwv.nist.gov,PROXY
+  - DOMAIN,time-c-wwv.nist.gov,PROXY
+  - DOMAIN,time-d-wwv.nist.gov,PROXY
+  - DOMAIN,time-e-wwv.nist.gov,PROXY
+  - DOMAIN,ntp-c.colorado.edu,PROXY
+  - DOMAIN,ut1-time.colorado.edu,PROXY
+  - DOMAIN,utcnist.colorado.edu,PROXY
+  - DOMAIN,utcnist2.colorado.edu,PROXY
+  - DOMAIN,utcnist3.colorado.edu,PROXY
+  - DOMAIN,ntp0.ntp-servers.net,PROXY
+  - DOMAIN,ntp1.ntp-servers.net,PROXY
+  - DOMAIN,ntp2.ntp-servers.net,PROXY
+  - DOMAIN,ntp3.ntp-servers.net,PROXY
+  - DOMAIN,ntp4.ntp-servers.net,PROXY
+  - DOMAIN,ntp5.ntp-servers.net,PROXY
+  - DOMAIN,ntp6.ntp-servers.net,PROXY
+  - DOMAIN,ntp7.ntp-servers.net,PROXY
+  - DOMAIN,ntp.time.nl,PROXY
+  - DOMAIN,ntp1.time.nl,PROXY
+  - DOMAIN,ntp2.time.nl,PROXY
+  - DOMAIN,ntppool1.time.nl,PROXY
+  - DOMAIN,ntppool2.time.nl,PROXY
+  - DOMAIN,ntp.aliyun.com,PROXY
+  - DOMAIN,ntp1.aliyun.com,PROXY
+  - DOMAIN,ntp2.aliyun.com,PROXY
+  - DOMAIN,ntp3.aliyun.com,PROXY
+  - DOMAIN,ntp4.aliyun.com,PROXY
+  - DOMAIN,ntp5.aliyun.com,PROXY
+  - DOMAIN,ntp6.aliyun.com,PROXY
+  - DOMAIN,ntp7.aliyun.com,PROXY
+  - DOMAIN,time.amazonaws.cn,PROXY
+  - DOMAIN,time.izatcloud.net,PROXY
+  - DOMAIN,time.xtracloud.net,PROXY
+  - DOMAIN,izattime.qcomgeo2.com,PROXY
+  - DOMAIN,xtratime.qcomgeo2.com,PROXY
+  - DOMAIN,ntp.tencent.com,PROXY
+  - DOMAIN,ntp1.tencent.com,PROXY
+  - DOMAIN,ntp2.tencent.com,PROXY
+  - DOMAIN,ntp3.tencent.com,PROXY
+  - DOMAIN,ntp4.tencent.com,PROXY
+  - DOMAIN,ntp5.tencent.com,PROXY
+  - DOMAIN-SUFFIX,ntp.se,PROXY
+  - DOMAIN-SUFFIX,clock.isc.org,PROXY
+  - DOMAIN-SUFFIX,ntp.fiord.ru,PROXY
+  - DOMAIN-SUFFIX,ntp.nat.ms,PROXY
+  - DOMAIN-SUFFIX,ntp.nic.cz,PROXY
+  - DOMAIN-SUFFIX,ntp.ripe.net,PROXY
+  - DOMAIN-SUFFIX,ntp.ufe.cz,PROXY
+  - DOMAIN-SUFFIX,pool.ntp.org,PROXY
+  - DOMAIN-SUFFIX,time.nrc.ca,PROXY
+  - DOMAIN-SUFFIX,ntp.nict.jp,PROXY
+  - DOMAIN-SUFFIX,ntp2.wakwak.com,PROXY
+  - DOMAIN-SUFFIX,ntp1.wakwak.com,PROXY
+  - DOMAIN-SUFFIX,ntp.tut.ac.jp,PROXY
+  - DOMAIN-SUFFIX,ntp0.ring.gr.jp,PROXY
+  - DOMAIN-SUFFIX,ntp1.tohoku.ac.jp,PROXY
+  - DOMAIN-SUFFIX,ntp.tohoku.ac.jp,PROXY
+  - DOMAIN-SUFFIX,ats1.e-timing.ne.jp,PROXY
+  - DOMAIN-SUFFIX,ntp1.ring.gr.jp,PROXY
+  - DOMAIN-SUFFIX,ntp2.ring.gr.jp,PROXY
+  - DOMAIN-SUFFIX,ntp2.tohoku.ac.jp,PROXY
+  - DOMAIN-SUFFIX,ntp-tk02.ocn.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp-os01.ocn.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp1.plala.or.jp,PROXY
+  - DOMAIN-SUFFIX,ntp2.plala.or.jp,PROXY
+  - DOMAIN-SUFFIX,ntp.ring.gr.jp,PROXY
+  - DOMAIN-SUFFIX,ntp-tk01.ocn.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp3.v6.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,s2csntp.miz.nao.ac.jp,PROXY
+  - DOMAIN-SUFFIX,ntp.t.ring.gr.jp,PROXY
+  - DOMAIN-SUFFIX,ntp.dnsbalance.ring.gr.jp,PROXY
+  - DOMAIN-SUFFIX,ntp.nc.u-tokyo.ac.jp,PROXY
+  - DOMAIN-SUFFIX,ntp2.v6.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp1.v6.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp3.jst.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp2.jst.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp1.jst.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,ntp.jst.mfeed.ad.jp,PROXY
+  - DOMAIN-SUFFIX,cn.pool.ntp.org,PROXY
+  - DOMAIN-SUFFIX,ntp.neu.edu.cn,PROXY
+  - DOMAIN-SUFFIX,ntp.ntsc.ac.cn,PROXY
+  - DOMAIN-SUFFIX,ntp.org.cn,PROXY
+  # Domestic IP TCP direct + high-port UDP direct (excludes STUN 3478/19302 and DoQ 853)
+  - AND,((NETWORK,TCP),(RULE-SET,cnip)),DIRECT
+  - AND,((NETWORK,UDP),(DST-PORT,10000-19301),(RULE-SET,cnip)),DIRECT
+  - AND,((NETWORK,UDP),(DST-PORT,19303-65535),(RULE-SET,cnip)),DIRECT
+  - MATCH,PROXY

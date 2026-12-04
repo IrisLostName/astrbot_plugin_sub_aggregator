@@ -18,7 +18,11 @@ class StateStore:
         self.state_path = self.root / "state.json"
         self.output_path = self.root / "merged-subscription.yaml"
         self.singbox_output_path = self.root / "merged-subscription.singbox.json"
-        self.node_list_output_path = self.root / "merged-subscription.node-list.txt"
+        # The canonical JSONL list is the local conversion input.  The stable
+        # share-link file is kept separate because the HTTP endpoint exposes
+        # links, not the lossless internal representation.
+        self.node_list_output_path = self.root / f"merged-sub-{datetime.now().strftime('%H-%M')}-node-list.txt"
+        self.share_links_output_path = self.root / "merged-subscription.node-list.txt"
         self.metadata_path = self.root / "merged-subscription.metadata.json"
         self.log_path = self.root / "subagg.log"
 
@@ -61,6 +65,12 @@ class StateStore:
 
     def load_node_list_output(self) -> str:
         try:
+            return self.share_links_output_path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return ""
+
+    def load_canonical_node_list(self) -> str:
+        try:
             return self.node_list_output_path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return ""
@@ -84,6 +94,7 @@ class StateStore:
         source_count: int,
         issue_count: int,
         node_list_output: str = "",
+        canonical_node_list_output: str = "",
     ) -> None:
         metadata = {
             "source_count": source_count,
@@ -92,14 +103,36 @@ class StateStore:
             "mihomo_output_file": str(self.output_path),
             "singbox_output_file": str(self.singbox_output_path),
             "node_list_output_file": str(self.node_list_output_path),
+            "share_links_output_file": str(self.share_links_output_path),
             "node_list_count": len([line for line in node_list_output.splitlines() if line.strip()]),
         }
         state = {"nodes": [asdict(node) for node in nodes], "metadata": metadata}
-        self._atomic_write(self.output_path, mihomo_output)
-        self._atomic_write(self.singbox_output_path, singbox_output)
-        self._atomic_write(self.node_list_output_path, node_list_output)
-        self._atomic_write(self.metadata_path, json.dumps(metadata, ensure_ascii=False, indent=2))
-        self._atomic_write(self.state_path, json.dumps(state, ensure_ascii=False, indent=2))
+        writes = {
+            self.output_path: mihomo_output,
+            self.singbox_output_path: singbox_output,
+            self.node_list_output_path: canonical_node_list_output,
+            self.share_links_output_path: node_list_output,
+            self.metadata_path: json.dumps(metadata, ensure_ascii=False, indent=2),
+            self.state_path: json.dumps(state, ensure_ascii=False, indent=2),
+        }
+        temp_paths: list[tuple[Path, Path]] = []
+        try:
+            for target, content in writes.items():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(content)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                temp_paths.append((Path(temp_name), target))
+            for temp_path, target in temp_paths:
+                os.replace(temp_path, target)
+        finally:
+            for temp_path, _target in temp_paths:
+                try:
+                    temp_path.unlink()
+                except FileNotFoundError:
+                    pass
 
     @staticmethod
     def _atomic_write(path: Path, content: str) -> None:

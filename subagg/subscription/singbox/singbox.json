@@ -1,0 +1,741 @@
+{
+  "log": {
+    "disabled": false,
+    "level": "error",
+    "timestamp": true
+  },
+  "ntp": {
+    "enabled": true,
+    "server": "time.apple.com",
+    "server_port": 123,
+    "interval": "30m",
+    "detour": "proxy"
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "https",
+        "tag": "DNS-NODE-RESOLVER",
+        "server": "223.5.5.5",
+        "server_port": 443,
+        "path": "/dns-query",
+        "tls": {
+          "enabled": true,
+          "server_name": "dns.alidns.com"
+        },
+        "detour": "direct"
+      },
+      {
+        "type": "https",
+        "tag": "DNS-DIRECT",
+        "server": "223.5.5.5",
+        "server_port": 443,
+        "path": "/dns-query",
+        "tls": {
+          "enabled": true,
+          "server_name": "dns.alidns.com"
+        },
+        "detour": "direct"
+      },
+      {
+        "type": "https",
+        "tag": "DNS-PROXY",
+        "server": "1.1.1.1",
+        "server_port": 443,
+        "path": "/dns-query",
+        "tls": {
+          "enabled": true,
+          "server_name": "cloudflare-dns.com"
+        },
+        "detour": "proxy"
+      }
+    ],
+    "rules": [
+      {
+        "query_type": [
+          "AAAA"
+        ],
+        "action": "predefined",
+        "rcode": "NOERROR",
+        "answer": []
+      },
+      {
+        "domain": [
+          "localhost"
+        ],
+        "query_type": [
+          "A"
+        ],
+        "action": "predefined",
+        "rcode": "NOERROR",
+        "answer": [
+          "localhost. IN A 127.0.0.1"
+        ]
+      },
+      {
+        "domain_suffix": [
+          "schwab.com.cn",
+          "tdameritrade.com"
+        ],
+        "action": "route",
+        "server": "DNS-DIRECT"
+      },
+      {
+        "rule_set": [
+          "schwab",
+          "category-cdn-cn"
+        ],
+        "action": "route",
+        "server": "DNS-DIRECT"
+      },
+      {
+        "rule_set": [
+          "ai-anthropic-ntp-priority",
+          "category-ai-!cn",
+          "microsoft"
+        ],
+        "action": "route",
+        "server": "DNS-PROXY"
+      },
+      {
+        "domain_suffix": [
+          "anthropic.com",
+          "azure.com",
+          "azureedge.net",
+          "bing.com",
+          "chatgpt.com",
+          "claude.ai",
+          "claude.com",
+          "live.com",
+          "microsoft.com",
+          "microsoftonline-p.com",
+          "microsoftonline.com",
+          "msauth.net",
+          "msftauth.net",
+          "msftconnecttest.com",
+          "msftncsi.com",
+          "msn.com",
+          "oaistatic.com",
+          "oaiusercontent.com",
+          "office.com",
+          "office.net",
+          "office365.com",
+          "onedrive.com",
+          "openai.com",
+          "outlook.com",
+          "sharepoint.com",
+          "windows.com",
+          "windows.net",
+          "windowsupdate.com"
+        ],
+        "action": "route",
+        "server": "DNS-PROXY"
+      },
+      {
+        "rule_set": [
+          "cn"
+        ],
+        "action": "route",
+        "server": "DNS-DIRECT"
+      }
+    ],
+    "final": "DNS-PROXY",
+    "reverse_mapping": true,
+    "strategy": "ipv4_only",
+    "disable_cache": false,
+    "disable_expire": false,
+    "cache_capacity": 65536,
+    "timeout": "10s"
+  },
+  "route": {
+    "default_domain_resolver": {
+      "server": "DNS-NODE-RESOLVER",
+      "strategy": "ipv4_only"
+    },
+    "rule_set": [
+      {
+        "tag": "ai-anthropic-ntp-priority",
+        "type": "inline",
+        "rules": [
+          {
+            "domain": [
+              "servd-anthropic-website.b-cdn.net",
+              "anthropic.com.cdn.cloudflare.net",
+              "anthropic.auth0.com",
+              "anthropic-com.ghost.io",
+              "browser-intake-us5-datadoghq.com",
+              "http-intake.logs.us5.datadoghq.com",
+              "o1158394.ingest.us.sentry.io",
+              "cdn.usefathom.com",
+              "daily-cloudcode-pa.sandbox.googleapis.com",
+              "autopush-cloudcode-pa.sandbox.googleapis.com",
+              "ab.chatgpt.com",
+              "ws.chatgpt.com",
+              "time.apple.com",
+              "time.asia.apple.com",
+              "time.euro.apple.com",
+              "time.aws.com",
+              "time.cloudflare.com",
+              "time.facebook.com",
+              "time1.facebook.com",
+              "time2.facebook.com",
+              "time3.facebook.com",
+              "time4.facebook.com",
+              "time5.facebook.com",
+              "time.google.com",
+              "time1.google.com",
+              "time2.google.com",
+              "time3.google.com",
+              "time4.google.com",
+              "ntp.ubuntu.com",
+              "time.windows.com",
+              "ut1-wwv.nist.gov",
+              "ntp-b.nist.gov",
+              "ntp-d.nist.gov",
+              "ntp-wwv.nist.gov",
+              "time.nist.gov",
+              "time-a-g.nist.gov",
+              "time-b-g.nist.gov",
+              "time-c-g.nist.gov",
+              "time-d-g.nist.gov",
+              "time-e-g.nist.gov",
+              "time-a-b.nist.gov",
+              "time-b-b.nist.gov",
+              "time-c-b.nist.gov",
+              "time-d-b.nist.gov",
+              "time-e-b.nist.gov",
+              "time-a-wwv.nist.gov",
+              "time-b-wwv.nist.gov",
+              "time-c-wwv.nist.gov",
+              "time-d-wwv.nist.gov",
+              "time-e-wwv.nist.gov",
+              "ntp-c.colorado.edu",
+              "ut1-time.colorado.edu",
+              "utcnist.colorado.edu",
+              "utcnist2.colorado.edu",
+              "utcnist3.colorado.edu",
+              "ntp0.ntp-servers.net",
+              "ntp1.ntp-servers.net",
+              "ntp2.ntp-servers.net",
+              "ntp3.ntp-servers.net",
+              "ntp4.ntp-servers.net",
+              "ntp5.ntp-servers.net",
+              "ntp6.ntp-servers.net",
+              "ntp7.ntp-servers.net",
+              "ntp.time.nl",
+              "ntp1.time.nl",
+              "ntp2.time.nl",
+              "ntppool1.time.nl",
+              "ntppool2.time.nl",
+              "ntp.aliyun.com",
+              "ntp1.aliyun.com",
+              "ntp2.aliyun.com",
+              "ntp3.aliyun.com",
+              "ntp4.aliyun.com",
+              "ntp5.aliyun.com",
+              "ntp6.aliyun.com",
+              "ntp7.aliyun.com",
+              "time.amazonaws.cn",
+              "time.izatcloud.net",
+              "time.xtracloud.net",
+              "izattime.qcomgeo2.com",
+              "xtratime.qcomgeo2.com",
+              "ntp.tencent.com",
+              "ntp1.tencent.com",
+              "ntp2.tencent.com",
+              "ntp3.tencent.com",
+              "ntp4.tencent.com",
+              "ntp5.tencent.com"
+            ],
+            "domain_suffix": [
+              "ant.dev",
+              "anthropic.com",
+              "anthropic.team",
+              "antspace.dev",
+              "chatbotclaude.com",
+              "clau.de",
+              "claude.ai",
+              "claude.app",
+              "claude.com",
+              "claude.dev",
+              "claude.new",
+              "claude.site",
+              "claudeacademy.com",
+              "claudemcpclient.com",
+              "claudemcpcontent.com",
+              "claudepages.dev",
+              "claudestudio.com",
+              "claudeusercontent.com",
+              "posthog.com",
+              "posthog.net",
+              "statsig.com",
+              "statsigapi.net",
+              "datadoghq.com",
+              "sentry.io",
+              "intercom.io",
+              "intercomcdn.com",
+              "segment.io",
+              "segment.com",
+              "launchdarkly.com",
+              "amplitude.com",
+              "mixpanel.com",
+              "auth0.com",
+              "arkoselabs.com",
+              "ntp.se",
+              "clock.isc.org",
+              "ntp.fiord.ru",
+              "ntp.nat.ms",
+              "ntp.nic.cz",
+              "ntp.ripe.net",
+              "ntp.ufe.cz",
+              "pool.ntp.org",
+              "time.nrc.ca",
+              "ntp.nict.jp",
+              "ntp2.wakwak.com",
+              "ntp1.wakwak.com",
+              "ntp.tut.ac.jp",
+              "ntp0.ring.gr.jp",
+              "ntp1.tohoku.ac.jp",
+              "ntp.tohoku.ac.jp",
+              "ats1.e-timing.ne.jp",
+              "ntp1.ring.gr.jp",
+              "ntp2.ring.gr.jp",
+              "ntp2.tohoku.ac.jp",
+              "ntp-tk02.ocn.ad.jp",
+              "ntp-os01.ocn.ad.jp",
+              "ntp1.plala.or.jp",
+              "ntp2.plala.or.jp",
+              "ntp.ring.gr.jp",
+              "ntp-tk01.ocn.ad.jp",
+              "ntp3.v6.mfeed.ad.jp",
+              "s2csntp.miz.nao.ac.jp",
+              "ntp.t.ring.gr.jp",
+              "ntp.dnsbalance.ring.gr.jp",
+              "ntp.nc.u-tokyo.ac.jp",
+              "ntp2.v6.mfeed.ad.jp",
+              "ntp1.v6.mfeed.ad.jp",
+              "ntp3.jst.mfeed.ad.jp",
+              "ntp2.jst.mfeed.ad.jp",
+              "ntp1.jst.mfeed.ad.jp",
+              "ntp.jst.mfeed.ad.jp",
+              "cn.pool.ntp.org",
+              "ntp.neu.edu.cn",
+              "ntp.ntsc.ac.cn",
+              "ntp.org.cn"
+            ],
+            "domain_keyword": [
+              "datadog",
+              "sentry",
+              "sift",
+              "posthog"
+            ]
+          }
+        ]
+      },
+      {
+        "tag": "category-ai-!cn",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/category-ai-!cn.srs",
+        "http_client": {
+          "engine": "go",
+          "version": 2,
+          "detour": "direct"
+        },
+        "update_interval": "1d"
+      },
+      {
+        "tag": "microsoft",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/microsoft.srs",
+        "http_client": {
+          "engine": "go",
+          "version": 2,
+          "detour": "direct"
+        },
+        "update_interval": "1d"
+      },
+      {
+        "tag": "category-cdn-cn",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/category-cdn-cn.srs",
+        "http_client": {
+          "engine": "go",
+          "version": 2,
+          "detour": "direct"
+        },
+        "update_interval": "1d"
+      },
+      {
+        "tag": "schwab",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geosite/schwab.srs",
+        "http_client": {
+          "engine": "go",
+          "version": 2,
+          "detour": "direct"
+        },
+        "update_interval": "1d"
+      },
+      {
+        "tag": "cn",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/DustinWin/ruleset_geodata@sing-box-ruleset/cn.srs",
+        "http_client": {
+          "engine": "go",
+          "version": 2,
+          "detour": "direct"
+        },
+        "update_interval": "1d"
+      },
+      {
+        "tag": "cnip",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/DustinWin/ruleset_geodata@sing-box-ruleset/cnip.srs",
+        "http_client": {
+          "engine": "go",
+          "version": 2,
+          "detour": "direct"
+        },
+        "update_interval": "1d"
+      }
+    ],
+    "rules": [
+      {
+        "ip_version": 6,
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "or",
+        "rules": [
+          {
+            "inbound": [
+              "dns-in"
+            ]
+          },
+          {
+            "port": 53
+          }
+        ],
+        "action": "hijack-dns"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "inbound": [
+              "mixed-in",
+              "tun-in"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "push.apple.com"
+            ],
+            "domain": [
+              "Mijia Cloud"
+            ],
+            "invert": true
+          }
+        ],
+        "action": "sniff",
+        "timeout": "500ms"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "action": "resolve",
+        "strategy": "ipv4_only"
+      },
+      {
+        "ip_is_private": true,
+        "action": "route",
+        "outbound": "direct"
+      },
+      {
+        "domain_suffix": [
+          "lan",
+          "local"
+        ],
+        "action": "route",
+        "outbound": "direct"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "protocol": [
+              "quic"
+            ]
+          },
+          {
+            "type": "logical",
+            "mode": "or",
+            "rules": [
+              {
+                "rule_set": [
+                  "schwab",
+                  "category-cdn-cn"
+                ]
+              },
+              {
+                "domain_suffix": [
+                  "schwab.com.cn",
+                  "tdameritrade.com"
+                ]
+              }
+            ]
+          }
+        ],
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "network": "tcp"
+          },
+          {
+            "type": "logical",
+            "mode": "or",
+            "rules": [
+              {
+                "rule_set": [
+                  "schwab",
+                  "category-cdn-cn"
+                ]
+              },
+              {
+                "domain_suffix": [
+                  "schwab.com.cn",
+                  "tdameritrade.com"
+                ]
+              }
+            ]
+          }
+        ],
+        "action": "route",
+        "outbound": "direct"
+      },
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          {
+            "protocol": [
+              "quic"
+            ]
+          },
+          {
+            "type": "logical",
+            "mode": "or",
+            "rules": [
+              {
+                "rule_set": [
+                  "ai-anthropic-ntp-priority",
+                  "category-ai-!cn",
+                  "microsoft"
+                ]
+              },
+              {
+                "domain_suffix": [
+                  "anthropic.com",
+                  "azure.com",
+                  "azureedge.net",
+                  "bing.com",
+                  "chatgpt.com",
+                  "claude.ai",
+                  "claude.com",
+                  "live.com",
+                  "microsoft.com",
+                  "microsoftonline-p.com",
+                  "microsoftonline.com",
+                  "msauth.net",
+                  "msftauth.net",
+                  "msftconnecttest.com",
+                  "msftncsi.com",
+                  "msn.com",
+                  "oaistatic.com",
+                  "oaiusercontent.com",
+                  "office.com",
+                  "office.net",
+                  "office365.com",
+                  "onedrive.com",
+                  "openai.com",
+                  "outlook.com",
+                  "sharepoint.com",
+                  "windows.com",
+                  "windows.net",
+                  "windowsupdate.com"
+                ]
+              },
+              {
+                "ip_cidr": [
+                  "160.79.104.0/21",
+                  "153.61.208.0/20",
+                  "153.61.224.0/22"
+                ]
+              }
+            ]
+          }
+        ],
+        "action": "reject"
+      },
+      {
+        "type": "logical",
+        "mode": "or",
+        "rules": [
+          {
+            "rule_set": [
+              "ai-anthropic-ntp-priority",
+              "category-ai-!cn",
+              "microsoft"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "anthropic.com",
+              "azure.com",
+              "azureedge.net",
+              "bing.com",
+              "chatgpt.com",
+              "claude.ai",
+              "claude.com",
+              "live.com",
+              "microsoft.com",
+              "microsoftonline-p.com",
+              "microsoftonline.com",
+              "msauth.net",
+              "msftauth.net",
+              "msftconnecttest.com",
+              "msftncsi.com",
+              "msn.com",
+              "oaistatic.com",
+              "oaiusercontent.com",
+              "office.com",
+              "office.net",
+              "office365.com",
+              "onedrive.com",
+              "openai.com",
+              "outlook.com",
+              "sharepoint.com",
+              "windows.com",
+              "windows.net",
+              "windowsupdate.com"
+            ]
+          },
+          {
+            "ip_cidr": [
+              "160.79.104.0/21",
+              "153.61.208.0/20",
+              "153.61.224.0/22"
+            ]
+          }
+        ],
+        "action": "route",
+        "outbound": "proxy"
+      },
+      {
+        "network": "tcp",
+        "rule_set": [
+          "cnip"
+        ],
+        "action": "route",
+        "outbound": "direct"
+      },
+      {
+        "network": "udp",
+        "port_range": [
+          "10000:19301",
+          "19303:65535"
+        ],
+        "rule_set": [
+          "cnip"
+        ],
+        "action": "route",
+        "outbound": "direct"
+      }
+    ],
+    "final": "proxy",
+    "auto_detect_interface": true
+  },
+  "inbounds": [
+    {
+      "type": "direct",
+      "listen": "127.0.0.1",
+      "tag": "dns-in",
+      "listen_port": 5350
+    },
+    {
+      "type": "mixed",
+      "tag": "mixed-in",
+      "listen": "127.0.0.1",
+      "listen_port": 4000,
+      "udp_timeout": "5m"
+    },
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "singtun0",
+      "address": [
+        "172.20.0.1/30"
+      ],
+      "auto_route": true,
+      "strict_route": true,
+      "mtu": 1500,
+      "endpoint_independent_nat": true,
+      "udp_timeout": "5m",
+      "route_exclude_address": [
+        "10.0.0.0/8",
+        "100.64.0.0/10",
+        "172.16.0.0/14",
+        "172.24.0.0/13",
+        "192.168.0.0/16",
+        "fc00::/7",
+        "fe80::/10"
+      ]
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "proxy",
+      "outbounds": [],
+      "interrupt_exist_connections": true
+    },
+    {
+      "type": "direct",
+      "tag": "direct",
+      "domain_resolver": "DNS-NODE-RESOLVER"
+    }
+  ],
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": "cache.db"
+    },
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "external_ui": "ui"
+    }
+  },
+  "services": [
+    {
+      "type": "api",
+      "tag": "sing-box-api",
+      "listen": "127.0.0.1",
+      "listen_port": 9990
+    }
+  ]
+}

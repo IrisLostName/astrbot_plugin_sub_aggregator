@@ -115,8 +115,7 @@ def test_vmess_grpc_transport():
 
 
 def test_yaml_proxy_with_invalid_reality_short_id_is_reported_and_skipped():
-    source = parse_source(
-        """proxies:
+    payload = """proxies:
   - name: bad-reality
     type: vless
     server: example.com
@@ -125,11 +124,15 @@ def test_yaml_proxy_with_invalid_reality_short_id_is_reported_and_skipped():
     reality-opts:
       public-key: public-key
       short-id: 0000
-""",
-        "yaml-source",
-    )
-    assert source.nodes == []
-    assert source.issues[0].reason == "Reality short-id 非法"
+"""
+    default_source = parse_source(payload, "yaml-source")
+    assert default_source.nodes == []
+    assert default_source.issues == []
+    assert default_source.skipped_nodes[0].reason == "Reality short-id 非法"
+
+    strict_source = parse_source(payload, "yaml-source", strict_mode=True)
+    assert strict_source.nodes == []
+    assert strict_source.issues[0].reason == "Reality short-id 非法"
 
 
 def test_vless_none_encryption_is_legacy_no_extra_encryption():
@@ -141,11 +144,12 @@ def test_vless_none_encryption_is_legacy_no_extra_encryption():
 def test_share_link_parser_preserves_raw_link_and_can_filter_invalid_link():
     valid = "vless://00000000-0000-0000-0000-000000000000@example.com:443?security=none#valid"
     invalid = "vless://id@example.com:443?flow=unknown#invalid"
-    strict = parse_source(f"{valid}\n{invalid}\n", "links")
+    strict = parse_source(f"{valid}\n{invalid}\n", "links", strict_mode=True)
     filtered = parse_source(f"{valid}\n{invalid}\n", "links", filter_invalid_nodes=True)
     assert strict.nodes[0].raw_link == valid
     assert len(strict.issues) == 1
     assert filtered.issues == []
+    assert len(filtered.skipped_nodes) == 1
     assert [node.raw_link for node in filtered.nodes] == [valid]
 
 

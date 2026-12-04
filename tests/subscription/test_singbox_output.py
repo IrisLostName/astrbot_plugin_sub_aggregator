@@ -1,4 +1,4 @@
-"""Tests for sing-box 1.16 output generation."""
+"""Tests for template-driven sing-box output generation."""
 
 import json
 import os
@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from subagg.subscription.singbox import AdapterError, build_singbox_config, mihomo_to_singbox_outbound
+from subagg.subscription.singbox import (
+    AdapterError,
+    build_singbox_config,
+    mihomo_to_singbox_outbound,
+    render_singbox_subscription,
+)
 
 
 @pytest.fixture
@@ -136,65 +141,24 @@ def test_config_uses_template_contract_and_manual_selector(vless_reality_proxy, 
     assert {outbound["tag"] for outbound in config["outbounds"] if outbound["type"] == "direct"} == {"direct"}
     assert not any(outbound["type"] in {"urltest", "block"} for outbound in config["outbounds"])
 
-    assert config["inbounds"] == [
-        {
-            "type": "tun",
-            "tag": "tun-in",
-            "interface_name": "singtun0",
-            "address": ["172.19.0.1/30"],
-            "mtu": 1500,
-            "auto_route": True,
-            "strict_route": True,
-        }
-    ]
-    assert config["experimental"]["clash_api"] == {
-        "default_mode": "rule",
-        "external_controller": "127.0.0.1:20123",
-    }
-    assert config["dns"]["rules"][:2] == [
-        {"clash_mode": "direct", "action": "route", "server": "dns-cn"},
-        {"clash_mode": "global", "action": "route", "server": "dns-global"},
-    ]
+    inbound_types = {inbound["type"] for inbound in config["inbounds"]}
+    assert {"direct", "mixed", "tun"} <= inbound_types
     assert config["dns"]["strategy"] == "ipv4_only"
-    assert config["dns"]["servers"][1]["detour"] == "proxy"
-    assert config["http_clients"] == [{"tag": "rules-via-proxy", "detour": "proxy"}]
-
     assert config["route"]["final"] == "proxy"
-    assert config["route"]["rules"] == [
-        {"action": "sniff"},
-        {"protocol": "dns", "action": "hijack-dns"},
-        {"ip_version": 6, "action": "reject"},
-        {"protocol": "stun", "rule_set": "geoip-cn", "action": "route", "outbound": "direct"},
-        {"protocol": "stun", "action": "route", "outbound": "proxy"},
-        {"clash_mode": "direct", "action": "route", "outbound": "direct"},
-        {"clash_mode": "global", "action": "route", "outbound": "proxy"},
-        {"ip_is_private": True, "action": "route", "outbound": "direct"},
-        {"rule_set": "geosite-cn", "action": "route", "outbound": "direct"},
-        {"rule_set": "geoip-cn", "action": "route", "outbound": "direct"},
-    ]
-    assert {rule_set["tag"] for rule_set in config["route"]["rule_set"]} == {"geosite-cn", "geoip-cn"}
-    assert all(rule_set["http_client"] == "rules-via-proxy" for rule_set in config["route"]["rule_set"])
-
-    rendered = json.dumps(config)
-    for forbidden in ("fakeip", "urltest", "block", "ntp", '"type": "mixed"', '"stack"'):
-        assert forbidden not in rendered
+    assert {"cn", "cnip", "category-ai-!cn", "microsoft"} <= {rs["tag"] for rs in config["route"]["rule_set"]}
 
 
-def test_tun_can_be_disabled_without_falling_back_to_mixed(vless_reality_proxy):
-    config = json.loads(build_singbox_config([vless_reality_proxy], tun_enabled=False))
-
-    assert config["inbounds"] == []
-    assert not any(inbound["type"] == "mixed" for inbound in config["inbounds"])
-
-
+def test_duplicate_names_are_deduplicated_and_ipv6_nodes_skipped(vless_reality_proxy):
     ipv6_literal = {**vless_reality_proxy, "name": "IPv6 literal", "server": "2001:db8::1"}
     ipv6_named = {**vless_reality_proxy, "name": "IPv6 domain", "server": "example.net"}
     duplicate_name = {**vless_reality_proxy}
-    config = json.loads(build_singbox_config([vless_reality_proxy, ipv6_literal, ipv6_named, duplicate_name]))
+    rendered = render_singbox_subscription([vless_reality_proxy, ipv6_literal, ipv6_named, duplicate_name])
+    config = json.loads(rendered.output)
 
     selector = config["outbounds"][0]
     assert selector["outbounds"] == ["美国节点", "美国节点_1"]
     assert all(outbound.get("server") not in {"2001:db8::1", "example.net"} for outbound in config["outbounds"])
+    assert len(rendered.skipped_nodes) == 2
 
 
 def test_selector_handles_more_than_one_hundred_nodes(vless_reality_proxy):
@@ -208,7 +172,7 @@ def test_selector_handles_more_than_one_hundred_nodes(vless_reality_proxy):
 def test_singbox_check_validation(vless_reality_proxy, vmess_ws_proxy, hysteria2_proxy, anytls_proxy, tmp_path):
     executable = Path(os.environ.get("SING_BOX_EXE", r"D:\Program Files\webui.for.singbox\data\sing-box\sing-box.exe"))
     if not executable.exists():
-        pytest.skip("sing-box 1.14 executable not found")
+        pytest.skip("sing-box executable not found")
 
     config_file = tmp_path / "test-config.json"
     config_file.write_text(build_singbox_config([vless_reality_proxy, vmess_ws_proxy, hysteria2_proxy, anytls_proxy]), encoding="utf-8")

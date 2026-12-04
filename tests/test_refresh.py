@@ -72,15 +72,15 @@ async def test_refresh_publishes_metacubex_profile_for_local_yaml(tmp_path):
     config = yaml.safe_load(report.output)
     assert report.published is True
     assert state.load_output() == report.output
-    assert config["dns"]["respect-rules"] is True
-    assert config["rule-providers"]["ads"]["format"] == "mrs"
-    assert "RULE-SET,cn,DIRECT" in config["rules"]
+    assert config["dns"]["enable"] is True
+    assert config["rule-providers"]["cnip"]["format"] == "mrs"
+    assert config["rules"][-1] == "MATCH,PROXY"
 
 
 @pytest.mark.asyncio
 async def test_refresh_strict_mode_keeps_previous_output_for_invalid_nodes(tmp_path):
     state = StateStore(tmp_path / "runtime")
-    service = RefreshService(state)
+    service = RefreshService(state, strict_mode=True)
     content = """proxies:
   - name: good
     type: ss
