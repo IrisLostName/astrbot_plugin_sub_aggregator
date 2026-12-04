@@ -10,6 +10,14 @@ class AdapterError(Exception):
 
 
 _BANDWIDTH_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]*)\s*$")
+_NUMERIC_DURATION_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*$")
+
+
+def _format_duration(value: Any, *, default_unit: str = "s") -> str:
+    text = str(value).strip()
+    if _NUMERIC_DURATION_RE.match(text):
+        return f"{text}{default_unit}"
+    return text
 
 
 def _parse_mbps(value: Any) -> int:
@@ -258,7 +266,7 @@ def _convert_hysteria2(proxy: dict[str, Any], tag: str) -> dict[str, Any]:
         if server_ports:
             outbound["server_ports"] = server_ports
     if proxy.get("hop-interval") is not None:
-        outbound["hop_interval"] = str(proxy["hop-interval"])
+        outbound["hop_interval"] = _format_duration(proxy["hop-interval"], default_unit="s")
     if proxy.get("up"):
         outbound["up_mbps"] = _parse_mbps(proxy["up"])
     if proxy.get("down"):
@@ -300,10 +308,11 @@ def _convert_anytls(proxy: dict[str, Any], tag: str) -> dict[str, Any]:
     for mh_key, sb_key in (
         ("idle-session-check-interval", "idle_session_check_interval"),
         ("idle-session-timeout", "idle_session_timeout"),
-        ("min-idle-session", "min_idle_session"),
     ):
         if proxy.get(mh_key) is not None:
-            outbound[sb_key] = proxy[mh_key]
+            outbound[sb_key] = _format_duration(proxy[mh_key], default_unit="s")
+    if proxy.get("min-idle-session") is not None:
+        outbound["min_idle_session"] = int(proxy["min-idle-session"])
     outbound["tls"] = _convert_tls(proxy, required=True)
     return outbound
 
@@ -320,10 +329,11 @@ def _convert_tuic(proxy: dict[str, Any], tag: str) -> dict[str, Any]:
     for source, target in (
         ("congestion-controller", "congestion_control"),
         ("udp-relay-mode", "udp_relay_mode"),
-        ("heartbeat-interval", "heartbeat"),
     ):
         if proxy.get(source) is not None:
             outbound[target] = proxy[source]
+    if proxy.get("heartbeat-interval") is not None:
+        outbound["heartbeat"] = _format_duration(proxy["heartbeat-interval"], default_unit="ms")
     outbound["tls"] = _convert_tls(proxy, required=True)
     return outbound
 

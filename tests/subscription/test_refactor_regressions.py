@@ -106,6 +106,7 @@ def test_hysteria2_bandwidth_with_units_and_port_hopping_convert_cleanly():
         "server": "tw.example.com",
         "port": 443,
         "ports": "20000-30000,40000",
+        "hop-interval": 30,
         "password": "test-password",
         "up": "100 Mbps",
         "down": "1 Gbps",
@@ -116,6 +117,25 @@ def test_hysteria2_bandwidth_with_units_and_port_hopping_convert_cleanly():
     assert outbound["up_mbps"] == 100
     assert outbound["down_mbps"] == 1000
     assert outbound["server_ports"] == ["20000:30000", "40000:40000"]
+    assert outbound["hop_interval"] == "30s"
+
+    anytls_outbound = mihomo_to_singbox_outbound(
+        {
+            "name": "JP AnyTLS",
+            "type": "anytls",
+            "server": "jp.example.com",
+            "port": 443,
+            "password": "test-password",
+            "sni": "jp.example.com",
+            "idle-session-check-interval": 30,
+            "idle-session-timeout": "45s",
+            "min-idle-session": 2,
+        },
+        "jp-anytls",
+    )
+    assert anytls_outbound["idle_session_check_interval"] == "30s"
+    assert anytls_outbound["idle_session_timeout"] == "45s"
+    assert anytls_outbound["min_idle_session"] == 2
 
 
 def test_shadowsocks_plugin_opts_dict_and_udp_over_tcp_convert_for_singbox():
